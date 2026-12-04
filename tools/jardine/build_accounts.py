@@ -37,7 +37,9 @@ because these asserts are the thing that must not drift:
     (it flags "Ireland" as an interior capital)
 Every string is verbatim. Nothing is paraphrased, corrected or generated.
 """
-import json, sys, pathlib
+import json
+import sys
+import pathlib
 
 CORPUS = pathlib.Path(sys.argv[1])
 CURATED = pathlib.Path(sys.argv[2])

@@ -1,18 +1,40 @@
 name: Python CI
 
+# WHY THIS RUNS ON PUSH AS WELL. Until 2026-12 this workflow was pull_request
+# only. From 2026-07-27 to 2026-12-04, 120 commits reached main by direct push
+# and it ran on none of them: 122 findings accumulated on main's own tree, so
+# from 2026-08-24 it failed on every pull request for findings the pull request
+# had not added, and a red check that is always red reports nothing.
+# No `branches:` under `push:`, for the reason python-app.yml gives: a check
+# that cannot run on the branch you are working on is not a check.
+# `.flake8` and this file are in `paths` so a change to the rules is linted too.
 on:
+  push:
+    paths:
+      - '**.py'
+      - '.flake8'
+      - '.github/workflows/python-ci.yml'
   pull_request:
     branches:
       - main
     paths:
       - '**.py'
+      - '.flake8'
+      - '.github/workflows/python-ci.yml'
 
 jobs:
   python-lint:
     runs-on: ubuntu-latest
     strategy:
+      # One version that cannot be set up must not cancel the others' verdicts.
+      # On 2026-12-04 the 3.9 job failed at "Setup Python" (ubuntu-latest had
+      # moved to Ubuntu 26.04, for which there is no Python 3.9 build) and
+      # fail-fast cancelled 3.11 and 3.13 before either had linted a line.
+      fail-fast: false
       matrix:
-        python-version: ["3.9", "3.11", "3.13"]
+        # 3.9 is dropped for that reason. The README states Python 3.11+, the
+        # test workflow runs 3.11, and the station's tflite wheel is cp313.
+        python-version: ["3.11", "3.13"]
 
     steps:
       - name: Checkout
