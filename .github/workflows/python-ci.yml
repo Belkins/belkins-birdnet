@@ -21,6 +21,15 @@ on:
       - '**.py'
       - '.flake8'
       - '.github/workflows/python-ci.yml'
+  # Weekly, with no push needed: a new flake8 release or runner image is then found
+  # within a week (python-app.yml says why). `paths` does not apply to these two.
+  # LIMIT: in a public repository GitHub disables a schedule "when no repository
+  # activity has occurred in 60 days" (its documentation). Turn it back on with
+  # `gh workflow enable`. workflow_dispatch lets anything outside the repository
+  # start a run whatever the schedule's state: `gh workflow run "Python CI" --ref main`.
+  schedule:
+    - cron: '33 5 * * 1'
+  workflow_dispatch:
 
 jobs:
   python-lint:
