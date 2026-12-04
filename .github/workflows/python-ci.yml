@@ -26,8 +26,15 @@ jobs:
   python-lint:
     runs-on: ubuntu-latest
     strategy:
+      # One version that cannot be set up must not cancel the others' verdicts.
+      # On 2026-12-04 the 3.9 job failed at "Setup Python" (ubuntu-latest had
+      # moved to Ubuntu 26.04, for which there is no Python 3.9 build) and
+      # fail-fast cancelled 3.11 and 3.13 before either had linted a line.
+      fail-fast: false
       matrix:
-        python-version: ["3.9", "3.11", "3.13"]
+        # 3.9 is dropped for that reason. The README states Python 3.11+, the
+        # test workflow runs 3.11, and the station's tflite wheel is cp313.
+        python-version: ["3.11", "3.13"]
 
     steps:
       - name: Checkout
