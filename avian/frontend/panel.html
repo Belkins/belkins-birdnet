@@ -407,8 +407,11 @@
   // One-tap stances. Engine physics (measured on the wall, 2026-08-05):
   // hero drama = LOW mintile + HIGH herocap + budget < 1; budget above 1
   // triggers the squeeze pass and SHRINKS the hero — so no preset uses it.
+  // MUSEUM is the house default by reference, not a second copy of it: a
+  // retuned DEFAULTS retunes the button with it. (The handler reads only the
+  // KNOBS keys, so DEFAULTS' extra `theme` key is never applied.)
   var PRESETS = {
-    museum:    { zoom:1.7, air:1.0,  herocap:0.32, mintile:0.009, budget:0.95, overlap:0.3 },
+    museum:    DEFAULTS,
     grand:     { zoom:2.0, air:0.55, herocap:0.5,  mintile:0.007, budget:0.9,  overlap:0.35 },
     fullglass: { zoom:2.2, air:0.3,  herocap:0.6,  mintile:0.006, budget:0.95, overlap:0.4 },
     aviary:    { zoom:1.9, air:0.5,  herocap:0.22, mintile:0.02,  budget:1.0,  overlap:0.45 }

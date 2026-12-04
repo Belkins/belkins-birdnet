@@ -156,9 +156,43 @@ def test_thumbs_regrow_after_tmpfs_wipe(tmp_path, monkeypatch):
     (thumbs / "g2.png").write_bytes(b"t")  # this one survived
     calls = []
     monkeypatch.setattr(panel_apply, "_thumb",
-                        lambda src, gid, td: calls.append(gid) or True)
+                        lambda src, gid, td: calls.append((src, gid, td)) or True)
     assert panel_apply.ensure_thumbs(str(gal), str(thumbs)) == 1
-    assert calls == ["g1.png"], "only the MISSING thumb is remade"
+    assert calls == [(str(gal / "g1.png"), "g1.png", str(thumbs))], \
+        "only the MISSING thumb is remade, from the photo's own path, into the thumbs dir"
+
+
+def test_thumbs_regrow_from_the_expanded_home_path(tmp_path, monkeypatch):
+    """The daemon's default gallery is ~/.birdframe/gallery, and PIL does not
+    expand a tilde. If the unexpanded path reached _thumb, Image.open would
+    fail, _thumb would fail soft, and no thumb would ever come back after a
+    reboot — with nothing raised anywhere."""
+    home = tmp_path / "home"
+    gal = home / ".birdframe" / "gallery"
+    gal.mkdir(parents=True)
+    (gal / "g1.png").write_bytes(b"x")
+    thumbs = tmp_path / "thumbs"
+    thumbs.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    calls = []
+    monkeypatch.setattr(panel_apply, "_thumb",
+                        lambda src, gid, td: calls.append((src, gid, td)) or True)
+    assert panel_apply.ensure_thumbs("~/.birdframe/gallery", str(thumbs)) == 1
+    assert calls == [(str(gal / "g1.png"), "g1.png", str(thumbs))]
+
+
+def test_a_thumb_that_failed_is_not_counted_as_made(tmp_path, monkeypatch):
+    """_thumb fails soft (no PIL, an unreadable photo). ensure_thumbs returns
+    how many thumbs were (re)made, so a failure must not count."""
+    gal = tmp_path / "gallery"
+    gal.mkdir()
+    (gal / "g1.png").write_bytes(b"x")
+    (gal / "g2.png").write_bytes(b"x")
+    thumbs = tmp_path / "thumbs"
+    thumbs.mkdir()
+    monkeypatch.setattr(panel_apply, "_thumb",
+                        lambda src, gid, td: gid == "g2.png")
+    assert panel_apply.ensure_thumbs(str(gal), str(thumbs)) == 1
 
 
 def test_consume_gallery_quiet_tick_still_regrows_thumbs(tmp_path, monkeypatch):
@@ -171,7 +205,7 @@ def test_consume_gallery_quiet_tick_still_regrows_thumbs(tmp_path, monkeypatch):
     thumbs.mkdir()
     calls = []
     monkeypatch.setattr(panel_apply, "_thumb",
-                        lambda src, gid, td: calls.append(gid) or True)
+                        lambda src, gid, td: calls.append((src, gid, td)) or True)
     out = panel_apply.consume_gallery(
         cfg_path=str(tmp_path / "config.toml"),
         view_file=str(tmp_path / "view.json"),
@@ -180,4 +214,6 @@ def test_consume_gallery_quiet_tick_still_regrows_thumbs(tmp_path, monkeypatch):
         req_path=str(tmp_path / "req.json"),
         gallery_dir=str(gal),
         thumbs_dir=str(thumbs))
-    assert out is None and calls == ["g9.png"]
+    assert out is None
+    assert calls == [(str(gal / "g9.png"), "g9.png", str(thumbs))], \
+        "the tick hands ITS gallery and thumbs dirs through, not the defaults"
