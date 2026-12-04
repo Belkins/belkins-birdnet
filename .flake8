@@ -37,5 +37,13 @@ exclude =
 # one: this is the adversarial species-ID/anatomy gate, and it fails OPEN, so a
 # subtly reworded prompt degrades quality with no error anywhere. Left long on
 # purpose. Scoped to E501 in this one file so every other rule still applies.
+#
+# generate_inkframe.py is a build123d script, and `from build123d import *` is
+# that library's documented idiom. pyflakes cannot resolve a name that arrives
+# through a star import whatever the setting, so it reports F403 once and F405
+# for every use (84 of the 122 findings that kept this check red from
+# 2026-08-24). Exempting those two codes in this one file hides nothing the
+# linter could have found; every other rule still applies to it.
 per-file-ignores =
     services/birdgen/verify.py:E501
+    frame/hardware/inkframe-pi5/generate_inkframe.py:F403,F405

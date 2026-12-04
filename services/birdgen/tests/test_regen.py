@@ -430,7 +430,6 @@ def test_health_advertises_regen_api_and_manual_split(client):
 # doubled ghost leg) and must be removed WITHOUT touching the bird. A genuinely
 # attached extremity (a leg a hairline gap from the body) must survive.
 # --------------------------------------------------------------------------- #
-from PIL import Image, ImageDraw  # noqa: E402
 
 
 def _plate(w, h, boxes):

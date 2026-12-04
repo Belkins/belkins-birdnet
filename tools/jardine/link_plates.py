@@ -140,7 +140,7 @@ def plate_file(volume, plate_ref):
     return f"{volume}-{plate_ref.removeprefix('plate-')}.jpg"
 
 
-def main():
+def main():  # noqa: C901
     dry = "--dry-run" in sys.argv
     corpus = accounts(json.loads(gzip.open(CORPUS).read()))
     doc = json.loads(JARDINE.read_text())

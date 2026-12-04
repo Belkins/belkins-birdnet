@@ -77,8 +77,10 @@ KEY_P = [(-55, 85, -90), (-55, -85, -90)]  # portrait pair, slot toward -x
 CABLE_X = (-22, 8)     # cable tunnel span in x (under Pi USB-C)
 SEAM_X = 8.0           # back cover split line
 
+
 def box(w, h, d, x=0, y=0, z=0):
     return Pos(x, y, z) * Box(w, h, d, align=(Align.CENTER, Align.CENTER, Align.MIN))
+
 
 # ----------------------------- front frame ---------------------------------
 ring = box(OUTER_W, OUTER_H, DEPTH)
@@ -130,10 +132,13 @@ front_full = ring
 
 # ------------------------- quadrant split (half-laps) ----------------------
 BIG = 400
+
+
 def halfspace(xsign=None, ysign=None):
     x0, x1 = (-BIG, 0) if xsign == -1 else (0, BIG) if xsign == 1 else (-BIG, BIG)
     y0, y1 = (-BIG, 0) if ysign == -1 else (0, BIG) if ysign == 1 else (-BIG, BIG)
     return box(x1 - x0, y1 - y0, BIG, x=(x0 + x1) / 2, y=(y0 + y1) / 2, z=-BIG / 4)
+
 
 # joint tongue boxes: front-half (z < Z_SPLIT) material crossing the cut line.
 # owner piece ADDS (ring ∩ box); neighbour SUBTRACTS box grown by LAP_CLR.
@@ -143,10 +148,13 @@ J = {
     "left":   box(OUTER_W, LAP, Z_SPLIT + 1, x=-(OUTER_W / 2 - 20), y=LAP / 2, z=-1),   # at y=0+, owner BL, protrudes into TL
     "right":  box(OUTER_W, LAP, Z_SPLIT + 1, x=OUTER_W / 2 - 20, y=-LAP / 2, z=-1),     # at y=0-, owner TR, protrudes into BR
 }
+
+
 def grown(b):
     bb = b.bounding_box()
     return box(bb.size.X + 2 * LAP_CLR, bb.size.Y + 2 * LAP_CLR, bb.size.Z + 2 * LAP_CLR,
                x=bb.center().X, y=bb.center().Y, z=bb.min.Z - LAP_CLR)
+
 
 # wall zones only (tongue boxes above deliberately overshoot into open cavity; intersection with ring trims them)
 q_TL = (front_full & halfspace(-1, 1)) + (front_full & J["top"]) - grown(J["left"])
@@ -168,6 +176,7 @@ for sx, sy in SCREWS_TB + SCREWS_SIDE:
     plate -= Pos(sx, sy, COV_Z - 1) * Cylinder(3.4 / 2, COVER_T + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))
     plate -= Pos(sx, sy, COV_Z + COVER_T - 1.4) * Cone(3.4 / 2, 6.4 / 2, 1.5, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
+
 # keyhole pads + keyholes (entry ø9.5, slot ø5 x 14, head pocket leaves 2.2 lip)
 def keyhole(part, x, y, ang):
     pad = Pos(x, y, COV_Z - 3.6) * Rot(0, 0, ang) * Box(26, 40, 3.61, align=(Align.CENTER, Align.CENTER, Align.MIN))
@@ -178,6 +187,7 @@ def keyhole(part, x, y, ang):
     slot_n = loc * Pos(0, 7, z0 - 1) * Box(5, 14.5, 20, align=(Align.CENTER, Align.CENTER, Align.MIN))
     pocket = loc * Pos(0, 7, z0 - 1) * Box(9.5, 14.5, (COV_Z + COVER_T - 2.2) - z0 + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
     return part - entry - slot_n - pocket
+
 
 for x, y, a in KEY_L + KEY_P:
     plate = keyhole(plate, x, y, a)
@@ -200,6 +210,7 @@ for sx, sy in SADDLES:
 
 back_full = plate
 
+
 # dovetail seam at x = SEAM_X: 3 trapezoid tabs owned by the RIGHT half
 def dovetails():
     tabs = Part()
@@ -212,9 +223,13 @@ def dovetails():
         tabs += tb.part
     return tabs
 
+
 tabs = dovetails()
+
+
 def grow_tabs(t, d):
     return offset(t, amount=d, kind=Kind.INTERSECTION)
+
 
 right_zone = box(BIG, BIG, BIG, x=SEAM_X + BIG / 2, z=COV_Z - BIG / 4)
 back_right = (back_full & right_zone) + (back_full & tabs)
@@ -232,10 +247,12 @@ else:
     sbc_mock = box(85, 56, 28, x=-17.25 - 3.5 + 42.5, y=-4.9 - 3.5 + 28, z=FACE_T + PANEL_T + 2)
     sbc_label = "pi5_mock"
 
+
 # ----------------------------- checks + export ------------------------------
 def report(name, p):
     bb = p.bounding_box()
     print(f"{name:22s} vol={p.volume/1000:8.1f} cm3  bbox=({bb.size.X:6.1f},{bb.size.Y:6.1f},{bb.size.Z:5.1f})  valid={p.is_valid}")
+
 
 parts = {
     "front_full": front_full, "front_TL": q_TL, "front_TR": q_TR,
@@ -258,6 +275,7 @@ asm = Compound(children=[
 export_step(asm, os.path.join(OUT, f"inkframe{SUFFIX}_assembly.step"))
 print("exported to", OUT)
 
+
 # section SVGs for visual verification (thin slab intersect -> planar faces)
 def export_section(part, zval, name):
     slab = part & box(500, 500, 0.05, z=zval)
@@ -267,6 +285,7 @@ def export_section(part, zval, name):
     for f in faces:
         exp.add_shape(f)
     exp.write(os.path.join(OUT, f"sec{SUFFIX}_{name}.svg"))
+
 
 for zname, zval, part in (("face", 1.0, front_full), ("mid", 20.0, front_full),
                           ("rear", DEPTH - 1.5, front_full), ("cover", RAB_Z + 1.2, back_full),

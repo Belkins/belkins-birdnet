@@ -210,10 +210,10 @@ def test_rewrite_replaces_both_lines_in_place():
             '&budget=0.8&mintile=0.012&herocap=0.24&overlap=0.25"') in out
     assert "shoot_zoom = 1.9" in out
     # every OTHER line is byte-identical, in order
-    keep = [l for l in CFG.splitlines()
-            if not l.startswith(("shoot_spa_path", "shoot_zoom"))]
-    assert [l for l in out.splitlines()
-            if not l.startswith(("shoot_spa_path", "shoot_zoom"))] == keep
+    keep = [ln for ln in CFG.splitlines()
+            if not ln.startswith(("shoot_spa_path", "shoot_zoom"))]
+    assert [ln for ln in out.splitlines()
+            if not ln.startswith(("shoot_spa_path", "shoot_zoom"))] == keep
 
 
 def test_rewrite_never_touches_a_views_table_path():

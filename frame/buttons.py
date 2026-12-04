@@ -111,7 +111,7 @@ def unconsumed_token(cfg):
     return doc["token"] if doc["token"] != st.get("view_token") else None
 
 
-def main():
+def main():  # noqa: C901
     import gpiod
     import gpiodevice
     from gpiod.line import Bias, Direction, Edge

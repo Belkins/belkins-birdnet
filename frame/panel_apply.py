@@ -188,7 +188,9 @@ def rewrite_config(cfg_text, merged):
     return head + tail
 
 
-SHOT_SRC = "~/.birdframe/delivered.png"  # the composed post-everything image display.py saves after each successful push — NEVER shot.png, a shoot-path intermediate
+# the composed post-everything image display.py saves after each successful push —
+# NEVER shot.png, a shoot-path intermediate
+SHOT_SRC = "~/.birdframe/delivered.png"
 SHOT_DEST = "/run/birdframe/last-shot.png"
 
 
@@ -419,7 +421,7 @@ def _thumb(src, gid, thumbs_dir=THUMBS_DIR):
         return False
 
 
-def consume_gallery(cfg_path, view_file, ttl_hours,
+def consume_gallery(cfg_path, view_file, ttl_hours,  # noqa: C901
                     upload_path=GALLERY_UPLOAD, req_path=GALLERY_REQ,
                     gallery_dir=GALLERY_DIR, thumbs_dir=THUMBS_DIR):
     """One tick of the gallery pipeline; returns an outcome string or None.

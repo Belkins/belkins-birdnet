@@ -412,7 +412,7 @@ def obtain_image(cfg):
     return get_image(src, cfg["timeout"], _auth(cfg))
 
 
-def run(cfg, preview=None, force=False, use_signature=True, mat_box=False, view_token=None):
+def run(cfg, preview=None, force=False, use_signature=True, mat_box=False, view_token=None):  # noqa: C901
     now = time.time()
     state = load_state(cfg["state"])
     if view_token is not None and view_token != state.get("view_token"):

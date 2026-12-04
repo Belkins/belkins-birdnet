@@ -546,7 +546,6 @@ def build_ledger(birds_path, ledger_path, built_at):
     bird_set, com_by_sci = _bird_index(acc)
     current_year = year_week(acc["max_date"])[0]
 
-
     if current_year is None:
         # Explicit, not an accidental TypeError deeper in merge_ledger.
         sys.stderr.write(
