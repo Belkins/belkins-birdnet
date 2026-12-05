@@ -29,6 +29,9 @@ on:
     - cron: '43 5 * * 1'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   web:
     runs-on: ubuntu-latest

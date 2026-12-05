@@ -5,8 +5,10 @@ name: Python CI
 # and it ran on none of them: 122 findings accumulated on main's own tree, so
 # from 2026-08-24 it failed on every pull request for findings the pull request
 # had not added, and a red check that is always red reports nothing.
-# No `branches:` under `push:`, for the reason python-app.yml gives: a check
-# that cannot run on the branch you are working on is not a check.
+# No `branches:` anywhere in this file, for the reason python-app.yml gives: a
+# check that cannot run on the branch you are working on is not a check. Guard
+# 12b in scripts/repo-guards.sh fails the build if `push:` goes or a branch
+# filter comes back.
 # `.flake8` and this file are in `paths` so a change to the rules is linted too.
 on:
   push:
@@ -15,8 +17,6 @@ on:
       - '.flake8'
       - '.github/workflows/python-ci.yml'
   pull_request:
-    branches:
-      - main
     paths:
       - '**.py'
       - '.flake8'
@@ -30,6 +30,9 @@ on:
   schedule:
     - cron: '33 5 * * 1'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   python-lint:
