@@ -122,24 +122,49 @@ def test_php_seed_rule_refuses_non_integers_within_daemon_bounds():
                   r"\s*\)\s*\{(.*?)\n\}", _read(PHP_REL), re.DOTALL)
     assert m, "%s: no `if (array_key_exists('seed', $req))` block" % PHP_REL
     block = m.group(1)
+    # Read as text, not run: this pins the shape of the refusal (each test its
+    # own `||` term, bad() the first statement it guards), not what PHP does.
+    rule = re.search(r"\bif\s*\((.*)\)\s*\{\s*\n\s*bad\(", block, re.DOTALL)
+    assert rule, (
+        "%s: seed: no `if (...) {` whose body opens with a bad() call, so "
+        "nothing is refused" % PHP_REL)
+    terms = [t.strip() for t in rule.group(1).split("||")]
+
+    def term(pattern):
+        return any(re.fullmatch(pattern, t) for t in terms)
+
     # 1.5 must be refused, never truncated into a seed nobody previewed.
-    assert re.search(r"\(float\)\$v\s*!==\s*floor\(\s*\(float\)\$v\s*\)",
-                     block), (
-        "%s: seed: no integrality test `(float)$v !== floor((float)$v)`, so "
-        "a non-integer seed would be accepted" % PHP_REL)
-    assert re.search(r"!\s*is_numeric\(\s*\$v\s*\)", block), (
-        "%s: seed: no `!is_numeric($v)` test before the casts" % PHP_REL)
+    assert term(r"\(float\)\$v\s*!==\s*floor\(\s*\(float\)\$v\s*\)"), (
+        "%s: seed: no `|| (float)$v !== floor((float)$v)` term of its own, so "
+        "a non-integer seed could be accepted (terms: %s)" % (PHP_REL, terms))
+    assert term(r"!\s*is_numeric\(\s*\$v\s*\)"), (
+        "%s: seed: no `!is_numeric($v)` term of its own (terms: %s)"
+        % (PHP_REL, terms))
     lo, hi, lo_incl = panel_apply.RANGES["seed"]
     lo_op = "<" if lo_incl else "<="
-    assert re.search(r"\(float\)\$v\s*%s\s*%d\b" % (re.escape(lo_op), lo),
-                     block), (
-        "%s: seed: no `(float)$v %s %d` refusal matching "
-        "panel_apply.RANGES['seed'] %s" % (PHP_REL, lo_op, lo,
-                                           _range_text("seed")))
-    assert re.search(r"\(float\)\$v\s*>\s*%d\b" % hi, block), (
-        "%s: seed: no `(float)$v > %d` refusal matching "
-        "panel_apply.RANGES['seed'] %s" % (PHP_REL, hi, _range_text("seed")))
-    assert "bad(" in block, "%s: seed: the block never calls bad()" % PHP_REL
+    assert term(r"\(float\)\$v\s*%s\s*%d" % (re.escape(lo_op), lo)), (
+        "%s: seed: no `|| (float)$v %s %d` term matching "
+        "panel_apply.RANGES['seed'] %s (terms: %s)"
+        % (PHP_REL, lo_op, lo, _range_text("seed"), terms))
+    assert term(r"\(float\)\$v\s*>\s*%d" % hi), (
+        "%s: seed: no `|| (float)$v > %d` term matching "
+        "panel_apply.RANGES['seed'] %s (terms: %s)"
+        % (PHP_REL, hi, _range_text("seed"), terms))
+
+
+def test_php_float_loop_applies_lo_open_and_hi():
+    # Read as text: the $FLOATS table is only half the rule; the loop must
+    # use 'lo_open' the right way round and refuse above 'hi'.
+    php = _read(PHP_REL)
+    assert re.search(r"\$r\['lo_open'\]\s*\?\s*\(\s*\$f\s*>\s*\$r\['lo'\]\s*\)"
+                     r"\s*:\s*\(\s*\$f\s*>=\s*\$r\['lo'\]\s*\)", php), (
+        "%s: the $FLOATS loop lacks `$r['lo_open'] ? ($f > $r['lo']) : "
+        "($f >= $r['lo'])`, so an open low bound may be accepted or a closed "
+        "one refused" % PHP_REL)
+    assert re.search(r"^\s*if\s*\(\s*!\s*\$loOk\s*\|\|\s*\$f\s*>\s*"
+                     r"\$r\['hi'\]\s*\)\s*bad\(", php, re.MULTILINE), (
+        "%s: the $FLOATS loop lacks `if (!$loOk || $f > $r['hi']) bad(...)`, "
+        "so an out-of-range float may be accepted" % PHP_REL)
 
 
 # ---------- the page ----------
@@ -204,10 +229,20 @@ def _page_sliders():
         attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
         if attrs.get("type") != "range":
             continue
-        assert "id" in attrs and "min" in attrs and "max" in attrs, (
-            "%s: a range input lacks id, min or max: %s" % (PAGE_REL, tag))
-        sliders[attrs["id"]] = (float(attrs["min"]), float(attrs["max"]))
+        assert ("id" in attrs and "min" in attrs and "max" in attrs
+                and "step" in attrs), (
+            "%s: a range input lacks id, min, max or step: %s"
+            % (PAGE_REL, tag))
+        sliders[attrs["id"]] = (float(attrs["min"]), float(attrs["max"]),
+                                float(attrs["step"]))
     return sliders
+
+
+def _on_grid(v, lo, step):
+    # A range input snaps any value to min + n*step, so a value off that grid
+    # is moved as silently as one outside [min, max].
+    n = (v - lo) / step
+    return abs(n - round(n)) < 1e-9
 
 
 def test_page_knobs_are_the_float_knobs():
@@ -222,7 +257,7 @@ def test_slider_bounds_inside_daemon_range(key):
     sliders = _page_sliders()
     assert key in sliders, (
         "%s: no <input type=\"range\" id=\"%s\">" % (PAGE_REL, key))
-    lo, hi = sliders[key]
+    lo, hi, step = sliders[key]
     for attr, v in (("min", lo), ("max", hi)):
         assert _inside(key, v), (
             "%s: slider '%s' %s=%s lies outside panel_apply.RANGES['%s'] %s"
@@ -235,9 +270,15 @@ def test_slider_bounds_inside_daemon_range(key):
             "%s: slider '%s' max=%s but panel_apply.RANGES['%s'] hi=%s: the "
             "daemon's ceiling is unreachable from the panel"
             % (PAGE_REL, key, hi, key, d_hi))
+        assert _on_grid(hi, lo, step), (
+            "%s: slider '%s' max=%s is off its step grid (min=%s, step=%s), "
+            "so the highest value it reaches is %s and panel_apply.RANGES"
+            "['%s'] hi=%s is unreachable from the panel"
+            % (PAGE_REL, key, hi, lo, step,
+               lo + int((hi - lo) / step + 1e-9) * step, key, d_hi))
 
 
-def test_page_apply_payload_keys_are_known_to_php():
+def test_page_apply_payload_sends_exactly_the_php_known_keys():
     m = re.search(r"var\s+payload\s*=\s*\{(.*?)\};", _read(PAGE_REL),
                   re.DOTALL)
     assert m, "%s: no `var payload = {...};` in apply()" % PAGE_REL
@@ -248,6 +289,13 @@ def test_page_apply_payload_keys_are_known_to_php():
     assert not unknown, (
         "%s sends %s on APPLY but %s $KNOWN refuses them: every APPLY 400s"
         % (PAGE_REL, unknown, PHP_REL))
+    # The PHP reads a missing key as "keep current", so a knob the page
+    # stops sending moves the preview while every APPLY leaves the wall as is.
+    missing = sorted(known - set(sent))
+    assert not missing, (
+        "%s apply() never sends %s, which %s $KNOWN accepts: the slider moves "
+        "the preview but APPLY keeps the wall's current value"
+        % (PAGE_REL, missing, PHP_REL))
 
 
 @pytest.mark.parametrize("key", FLOAT_KNOBS + ("theme",))
@@ -279,11 +327,16 @@ def test_presets_inside_daemon_ranges_and_sliders():
                                 "panel_apply.RANGES['%s'] %s"
                                 % (name, key, v, key, _range_text(key)))
             if key in sliders:
-                lo, hi = sliders[key]
+                lo, hi, step = sliders[key]
                 if not lo <= v <= hi:
                     problems.append("PRESETS.%s.%s=%s lies outside slider "
                                     "'%s' [%s, %s]: the input would clamp it"
                                     % (name, key, v, key, lo, hi))
+                elif not _on_grid(v, lo, step):
+                    problems.append("PRESETS.%s.%s=%s is off slider '%s' "
+                                    "step grid (min=%s, step=%s): the input "
+                                    "would snap it to another value"
+                                    % (name, key, v, key, lo, step))
         if (isinstance(p.get("mintile"), float)
                 and isinstance(p.get("herocap"), float)
                 and not p["mintile"] < p["herocap"]):
