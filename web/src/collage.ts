@@ -21,6 +21,7 @@ import { ambientRoster } from './ambient';
 import { MockStream, SseStream } from './events';
 import { EVENTS_URL, MOCK, SNAPSHOT_HOURS } from './config';
 import { PROFILE } from './profile';
+import { safeInsets } from './safebox';
 import { birdImageUrl } from './img';
 import { FLIGHT_ASPECT, rollPose } from './flight';
 
@@ -215,22 +216,11 @@ export class CollageEngine {
    *  cluster simply sits a touch inboard of the hidden chrome. */
   private safeBox(): { L: number; T: number; R: number; B: number } {
     const { W, H } = this;
-    // ?air= scales every inset below. The pixel FLOORS were tuned for browser
-    // canvases; on the wall's zoomed viewport (353×471 at 1.7×, 273×364 at
-    // 2.2×) they dominate the percentages and eat the glass — the packer's
-    // shrink-to-fit loop then caps the whole flock at the shrunken safe box.
-    // air < 1 hands that glass back; 1 (or absent) is today's law unchanged.
-    const air = PROFILE.air ?? 1;
-    const mx = Math.max(24, W * 0.05) * air; // side gutters (clears parakeet-tail tangents)
-    // TITLE CLEAR ZONE: reserve the whole display-headline band at the top so no
-    // bird (parakeet head et al.) can tangent RECENTLY — in BOTH collage-landing
-    // and chrome-free frame modes. Deliberately generous: a large display title
-    // plus its top offset, so the clamp below keeps the cluster wholly beneath it.
-    const mt = Math.max(96, H * 0.2) * air; // top: display title band + filter/menu row
-    // Bottom: nav + counter + colophon, but pulled in from the old 0.15 so the
-    // cluster's baseline extends into the lower third (kills the dead bottom zone).
-    const mb = Math.max(56, H * 0.12) * air;
-    return { L: mx, T: mt, R: W - mx, B: H - mb };
+    // The inset law (and ?air=, which scales every inset) lives in safebox.ts
+    // so the tests can run it; the centreing clamp below keeps the cluster
+    // wholly inside this box, beneath the title clear zone.
+    const { side, top, bottom } = safeInsets(W, H, PROFILE.air);
+    return { L: side, T: top, R: W - side, B: H - bottom };
   }
 
   /** Translate a packed cluster so its HERO (largest = most-heard tile) sits at
