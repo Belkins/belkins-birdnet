@@ -14,4 +14,4 @@
 # uvicorn, so the boot is the only check of the server itself.
 fastapi==0.141.1
 uvicorn[standard]==0.52.4
-pillow==11.3.0
+pillow==13.0.0
