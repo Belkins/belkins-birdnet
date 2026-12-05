@@ -185,6 +185,6 @@ test('safeBox takes its insets from safeInsets with PROFILE.air', () => {
   const src = stripComments(
     readFileSync(new URL('../src/collage.ts', import.meta.url), 'utf8'),
   );
-  assert.match(src, /= safeInsets\(W, H, PROFILE\.air\);/);
+  assert.match(src, /const \{ side, top, bottom \} = safeInsets\(W, H, PROFILE\.air\);/);
   assert.match(src, /return \{ L: side, T: top, R: W - side, B: H - bottom \};/);
 });
