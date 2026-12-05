@@ -1817,6 +1817,11 @@ async def detected(payload: Detection, authorization: Optional[str] = Header(Non
     slug = payload.slug.strip()
     if not slug:
         return JSONResponse({"error": "empty slug"}, status_code=422)
+    # The slug shape rule /requeue, /reclean and /job already apply: below, the
+    # slug reaches the asset-file probe, the queue and, through the worker, a
+    # file name on the volume. The Pi's slugify() always produces this shape.
+    if not _valid_slug(slug):
+        return JSONResponse({"error": "invalid slug"}, status_code=422)
 
     log.info("detection-received slug=%s conf=%.3f", slug, payload.conf)
 
