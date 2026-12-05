@@ -789,6 +789,33 @@ else
   fail "$_pwf is missing — nothing runs the guard suite or the python tests"
 fi
 
+# 12b. THE LINT WORKFLOW MUST RUN ON EVERY PUSH TOO. Guard 12's property, for
+#     python-ci.yml (flake8). It was pull_request-only until 2026-12: from
+#     2026-07-27 to 2026-12-04 it ran on none of the 120 commits pushed straight
+#     to main, 122 findings piled up on main's own tree, and from 2026-08-24 it
+#     failed on every pull request for findings that pull request had not added.
+#     A check that is always red reports nothing.
+#
+#     Built exactly like guard 12, for the same reasons: COMMENT-STRIPPED (the
+#     workflow's own docblock contains both `push:` and `branches:`), and PATH
+#     INDIRECTION so it can be pointed at a broken copy without editing the real
+#     file: PYTHON_CI_WF=/tmp/broken.yml bash scripts/repo-guards.sh must exit 1.
+#     CI never sets it. Its `schedule:` and `workflow_dispatch:` triggers are
+#     extra runs and this guard leaves them alone; they do not replace push.
+_lwf="${PYTHON_CI_WF:-.github/workflows/python-ci.yml}"
+if [ -f "$_lwf" ]; then
+  _lci=$(grep -vE '^[[:space:]]*#' "$_lwf")
+  # (a) the push trigger still exists.
+  printf '%s\n' "$_lci" | grep -qE '^[[:space:]]*push:' \
+    || fail "$_lwf (the flake8 lint workflow) no longer triggers on push — commits pushed straight to main go unlinted, which is how 122 findings piled up unseen from 2026-07-27 to 2026-12-04"
+  # (b) no branch scoping anywhere in the file, under push: or pull_request:.
+  _lbr=$(printf '%s\n' "$_lci" | grep -cE '^[[:space:]]*branches(-ignore)?:' || true)
+  [ "$_lbr" = "0" ] \
+    || fail "$_lwf (the flake8 lint workflow) has acquired a branch filter ($_lbr occurrence(s)) — branches outside it stop being linted; a check that cannot run on the branch you are working on is not a check"
+else
+  fail "$_lwf is missing — nothing lints the python code"
+fi
+
 # 13. NO .resolve() IN THE SYMLINKED SET.
 #     Guard 5 proves avian/scripts/* ARE symlinks. It cannot see the one thing
 #     that makes a symlink invocation behave differently from the canonical one:
