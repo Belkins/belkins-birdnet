@@ -1,5 +1,6 @@
 // The wall's composition knobs: ?seed= / ?air= / ?herocap= parsing, the
-// seeded pose dice, and the safeBox air law.
+// seeded pose dice, and the safe-box air law (safeInsets, run, not read).
+// Every test loads its own PROFILE, so the tests pass in any order.
 //
 // The seed exists for exactly one promise: APPLY paints the composition the
 // panel previewed. That promise dies silently — swap the hash back to
@@ -35,17 +36,38 @@ const load: LoadHookSync = (url, ctx, next) => {
       format: 'module-typescript',
     };
   }
+  // A cache-busted flight.ts gets a profile busted with the same token, so
+  // its PROFILE is frozen by the location.search live at THIS import, never
+  // by whichever test happened to load the bare './profile' first.
+  const busted = /\/src\/flight\.ts\?t=([^&#]+)$/.exec(url);
+  if (busted) {
+    const src = String(r.source);
+    const bare = "from './profile';";
+    if (!src.includes(bare)) throw new Error(`flight.ts no longer imports ${bare}`);
+    return {
+      ...r,
+      source: src.replace(bare, `from './profile.ts?t=${busted[1]}';`),
+      format: 'module-typescript',
+    };
+  }
   return r;
 };
 registerHooks({ resolve, load });
 
 type ProfileMod = typeof import('../src/profile');
 type FlightMod = typeof import('../src/flight');
+type SafeboxMod = typeof import('../src/safebox');
 
 /** A freshly-frozen PROFILE for one query string (cache-busted import). */
 async function profileFor(search: string): Promise<ProfileMod> {
   (globalThis as Record<string, unknown>).location = { search };
   return (await import(`../src/profile.ts?t=${Math.random()}`)) as ProfileMod;
+}
+
+/** A fresh flight.ts whose PROFILE is frozen by this query string. */
+async function flightFor(search: string): Promise<FlightMod> {
+  (globalThis as Record<string, unknown>).location = { search };
+  return (await import(`../src/flight.ts?t=${Math.random()}`)) as FlightMod;
 }
 
 /** Source with comments stripped (the self-matching-grep guard from
@@ -54,14 +76,9 @@ const stripComments = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 // ── rollPose honours a pinned seed ──────────────────────────────────────────
-// DECLARED FIRST ON PURPOSE: flight.ts imports './profile' BARE, and the bare
-// module is frozen by whichever location.search is live at its first load.
-// This test performs that first load under ?seed=777; the parsing tests below
-// use cache-busted profile imports and are untouched by the frozen bare copy.
 
 test('a pinned seed makes rollPose deterministic and hash-driven', async () => {
-  (globalThis as Record<string, unknown>).location = { search: '?seed=777' };
-  const flight = (await import('../src/flight.ts')) as FlightMod;
+  const flight = await flightFor('?seed=777');
   const { rollPose, seededRoll, FLY_PROB, FLIGHT_ASPECT, canFly } = flight;
 
   const flyers = Object.keys(FLIGHT_ASPECT);
@@ -80,7 +97,7 @@ test('a pinned seed makes rollPose deterministic and hash-driven', async () => {
 });
 
 test('seededRoll is pure, order-free, seed-sensitive and in [0,1)', async () => {
-  const { seededRoll } = (await import(`../src/flight.ts?t=${Math.random()}`)) as FlightMod;
+  const { seededRoll } = await flightFor('?');
   const slugs = ['erithacus-rubecula', 'psittacula-krameri', 'apus-apus', 'pica-pica'];
   // Stable: the same (seed, slug) always lands on the same value — and the
   // value is a pure function of the pair, so call order cannot matter.
@@ -127,19 +144,47 @@ test('?air= is (0, 1]: 1 in, 0 and overshoot out, absent null', async () => {
   assert.equal((await profileFor('?')).PROFILE.air, null);
 });
 
-// ── safeBox: the air law, pinned in source (no DOM in this runner) ──────────
-// CollageEngine needs a real canvas, so this reads the source — the
-// frame.test.ts doctrine-guard pattern. Weaker than execution, but it pins
-// the two clauses that die silently: absent = exactly 1 (the public museum
-// unchanged byte-for-byte), and ALL THREE insets scale — dropping `* air`
-// from one of them half-applies the knob with nothing red anywhere.
+// ── safeInsets: the air law, run ────────────────────────────────────────────
+// CollageEngine needs a real canvas, so the inset arithmetic lives in a pure
+// function and is RUN here. It pins the two clauses that die silently: absent
+// = exactly 1 (the public museum unchanged), and ALL THREE insets scale by air
+// — dropping or doubling it on one of them half-applies the knob with nothing
+// red anywhere. Expected values are written out: 353×471 is the wall's canvas
+// at zoom 1.7 (side and top sit on their floors there, bottom on its 12%), and
+// 1920×1080 a desktop canvas where every percentage beats its floor.
 
-test('safeBox scales every inset by air, and absent means exactly 1', () => {
+const near = (actual: number, expected: number, what: string) =>
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual}, expected ${expected}`);
+
+function assertInsets(
+  got: { side: number; top: number; bottom: number },
+  want: [side: number, top: number, bottom: number],
+  what: string,
+) {
+  assert.deepEqual(Object.keys(got).sort(), ['bottom', 'side', 'top'], what);
+  near(got.side, want[0], `${what} side`);
+  near(got.top, want[1], `${what} top`);
+  near(got.bottom, want[2], `${what} bottom`);
+}
+
+test('safeInsets scales every inset by air, and absent means exactly 1', async () => {
+  const { safeInsets } = (await import('../src/safebox.ts')) as SafeboxMod;
+  // absent (undefined) and PROFILE.air's own "absent" (null) are both 1
+  assertInsets(safeInsets(353, 471), [24, 96, 56.52], 'wall, air absent');
+  assertInsets(safeInsets(353, 471, null), [24, 96, 56.52], 'wall, air null');
+  assertInsets(safeInsets(353, 471, 1), [24, 96, 56.52], 'wall, air 1');
+  // air 0.5 halves every inset, the top band included
+  assertInsets(safeInsets(353, 471, 0.5), [12, 48, 28.26], 'wall, air 0.5');
+  assertInsets(safeInsets(1920, 1080), [96, 216, 129.6], 'desktop, air absent');
+  assertInsets(safeInsets(1920, 1080, 0.5), [48, 108, 64.8], 'desktop, air 0.5');
+});
+
+// safeBox itself cannot run here (no canvas), so its one line of wiring is
+// pinned in source: it must hand PROFILE.air through untouched.
+test('safeBox takes its insets from safeInsets with PROFILE.air', () => {
   const src = stripComments(
     readFileSync(new URL('../src/collage.ts', import.meta.url), 'utf8'),
   );
-  assert.match(src, /const air = PROFILE\.air \?\? 1;/);
-  assert.match(src, /const mx = Math\.max\(24, W \* 0\.05\) \* air/);
-  assert.match(src, /const mt = Math\.max\(96, H \* 0\.2\) \* air/);
-  assert.match(src, /const mb = Math\.max\(56, H \* 0\.12\) \* air/);
+  assert.match(src, /= safeInsets\(W, H, PROFILE\.air\);/);
+  assert.match(src, /return \{ L: side, T: top, R: W - side, B: H - bottom \};/);
 });
