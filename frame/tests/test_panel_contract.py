@@ -296,6 +296,13 @@ def test_page_apply_payload_sends_exactly_the_php_known_keys():
         "%s apply() never sends %s, which %s $KNOWN accepts: the slider moves "
         "the preview but APPLY keeps the wall's current value"
         % (PAGE_REL, missing, PHP_REL))
+    # Each float knob must carry its OWN slider's value: `air: val('budget')`
+    # keeps every key present while APPLY paints air from the budget slider.
+    for key in FLOAT_KNOBS:
+        own = r"^\s*%s\s*:\s*val\(\s*'%s'\s*\)" % (key, key)
+        assert re.search(own, m.group(1), re.MULTILINE), (
+            "%s apply() does not send %s as val('%s'): APPLY would paint a "
+            "value the %s slider never showed" % (PAGE_REL, key, key, key))
 
 
 @pytest.mark.parametrize("key", FLOAT_KNOBS + ("theme",))
