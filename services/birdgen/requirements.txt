@@ -7,7 +7,8 @@
 # answered /health with HTTP 500). The image Railway was running had been built
 # before that, so the next build would have shipped it.
 #
-# These are the versions the last green CI run on main installed (2026-09-09).
+# These are the versions the last green CI run on main installed (2026-09-09),
+# except Pillow: moved to 13.0.0 on 2026-12-05 for the advisories in issue #50.
 # Transitive packages still float. To move a pin: change it here, run the suite
 # from a fresh venv, and boot the app once (uvicorn app:app, GET /health) before
 # merging. The suite drives the app through a test client and never starts
