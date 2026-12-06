@@ -10,7 +10,6 @@ box. Proven against the OLD script at authoring time (see the fix commit):
 old = exit 3 with an EMPTY store; fixed = exit 3 with the archive UPLOADED.
 """
 import hashlib
-import os
 import shutil
 import subprocess
 import sys

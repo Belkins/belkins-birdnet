@@ -35,7 +35,10 @@ Every string that reaches jardine.json is copied VERBATIM from the corpus
 The only authored strings are the three `note` fields — museum labels in the
 MODERN hand, apparatus, never 1838 text.
 """
-import json, re, sys, pathlib
+import json
+import re
+import sys
+import pathlib
 
 CORPUS = pathlib.Path(sys.argv[1])
 TARGET = pathlib.Path(sys.argv[2])

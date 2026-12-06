@@ -36,7 +36,10 @@ Every string that reaches jardine.json is verbatim from the verified corpus
 (sha256 9f1746f1…, committed under tools/jardine/corpus/). The only authored
 string is the `note`, which is a museum label in the modern hand.
 """
-import json, re, sys, pathlib
+import json
+import re
+import sys
+import pathlib
 
 CORPUS = pathlib.Path(sys.argv[1])
 TARGET = pathlib.Path(sys.argv[2])

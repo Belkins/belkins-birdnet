@@ -13,7 +13,10 @@ corpus (sha256 9f1746f1…, re-derived from a fresh fetch and VERIFIED on
 authored strings are the two `note` fields, which are museum labels in the
 MODERN hand (Space Mono, per the two-hand law) — apparatus, never 1838 text.
 """
-import json, re, sys, pathlib
+import json
+import re
+import sys
+import pathlib
 
 CORPUS = pathlib.Path(sys.argv[1])
 TARGET = pathlib.Path(sys.argv[2])

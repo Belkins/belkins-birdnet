@@ -125,7 +125,6 @@ import os
 import re
 import sys
 import time
-import unicodedata
 import urllib.error
 import urllib.request
 
@@ -256,7 +255,7 @@ def parse_footnotes(page: str) -> dict[int, str]:
             depth -= 1
             if depth == 0 and start is not None:
                 idx += 1
-                out[idx] = plain(ol.group(1)[start : t.start()])
+                out[idx] = plain(ol.group(1)[start:t.start()])
                 start = None
         else:
             if depth == 0:
@@ -288,7 +287,7 @@ _RE_WS = re.compile(r"[\s ]+")
 def plain(fragment: str) -> str:
     """HTML fragment -> verbatim plain text. Deterministic and lossless of prose."""
     s = _RE_DEL.sub("", fragment)  # (a) drop the error Rougeux corrected
-    s = _RE_INS.sub("", s)  #             keep his correction
+    s = _RE_INS.sub("", s)  # keep his correction
     s = _RE_SUP.sub("", s)  # (b) BEFORE any other stripping, or digits glue on
     s = _RE_FRAC.sub(lambda m: f"{m.group(1)}/{m.group(2)}", s)  # (c)
     s = _RE_MATH.sub(lambda m: m.group(1), s)
@@ -342,7 +341,7 @@ def segment(region: str) -> list[dict]:
     chunks = []
     for i, h in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(region)
-        body = region[h.end() : end]
+        body = region[h.end():end]
         attrs = h.group(2)
         has_syn = bool(re.search(r"<p[^>]*class=['\"]synonymy['\"]", body))
         is_synopsis = bool(_RE_SYNOPSIS_DL.search(body))
@@ -863,7 +862,7 @@ def roman(n: int) -> str:
     return out
 
 
-def extract_volume(n: int, page: str, division: str, index_title: str,
+def extract_volume(n: int, page: str, division: str, index_title: str,  # noqa: C901
                    human: dict) -> tuple[dict, list[dict], list[dict]]:
     region_start, region_end = main_region_span(page)
     region = page[region_start:region_end]
@@ -1290,7 +1289,7 @@ def write_tsvs(out: str, accounts: list[dict]) -> None:
         fh.write("\n".join(drows) + "\n")
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fetch", action="store_true", help="re-fetch the 15 pages into the cache (polite, 1.5s apart)")
     ap.add_argument("--cache", default=DEFAULT_CACHE)

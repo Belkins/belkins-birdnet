@@ -1,3 +1,18 @@
-fastapi>=0.110,<1.0
-uvicorn[standard]>=0.27,<1.0
-pillow>=10.0,<12.0
+# Exact pins, on purpose. Until 2026-12 these were ranges (fastapi>=0.110,<1.0,
+# uvicorn[standard]>=0.27,<1.0, pillow>=10.0,<12.0), and the Dockerfile resolves
+# this file afresh on every image build. On 2026-12-04 a fresh install resolved
+# fastapi 0.165.1, which pulls in opentelemetry-api and calls its get_logger()
+# with positional arguments that opentelemetry-api 1.46.0 no longer accepts:
+# every request raised TypeError (CI: 29 of 59 tests failed; a booted server
+# answered /health with HTTP 500). The image Railway was running had been built
+# before that, so the next build would have shipped it.
+#
+# These are the versions the last green CI run on main installed (2026-09-09),
+# except Pillow: moved to 13.0.0 on 2026-12-05 for the advisories in issue #50.
+# Transitive packages still float. To move a pin: change it here, run the suite
+# from a fresh venv, and boot the app once (uvicorn app:app, GET /health) before
+# merging. The suite drives the app through a test client and never starts
+# uvicorn, so the boot is the only check of the server itself.
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+pillow==13.0.0

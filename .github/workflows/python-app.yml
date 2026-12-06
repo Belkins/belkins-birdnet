@@ -17,6 +17,18 @@ name: Python application
 on:
   push:
   pull_request:
+  # WEEKLY, WITH NO PUSH NEEDED. From 2026-09-09 to 2026-12-04 nothing was pushed,
+  # so nothing ran, and two things rotted unseen: services/birdgen's unpinned
+  # dependencies began to resolve to a release on which every request failed, and
+  # ubuntu-latest lost Python 3.9. Both surfaced only on the next push (#34, #37).
+  # A fresh install on today's runner image, once a week, is the check for that.
+  # LIMIT: in a public repository GitHub disables a schedule "when no repository
+  # activity has occurred in 60 days" (its documentation). Turn it back on with
+  # `gh workflow enable`. workflow_dispatch lets anything outside the repository
+  # start a run whatever the schedule's state: `gh workflow run "Python application" --ref main`.
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read

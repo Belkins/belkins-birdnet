@@ -15,11 +15,13 @@ import type { Settings } from './settings';
 import { CollageGrid, COLLAGE_PAD, GRID_STRIDE } from './packer';
 import { CollageRenderer } from './renderer';
 import { aspect, loadData, loadMask, slugify } from './data';
+import { isEngine } from './engine';
 import { fetchDaySnapshot, fetchSnapshot } from './snapshot';
 import { ambientRoster } from './ambient';
 import { MockStream, SseStream } from './events';
 import { EVENTS_URL, MOCK, SNAPSHOT_HOURS } from './config';
 import { PROFILE } from './profile';
+import { safeInsets } from './safebox';
 import { birdImageUrl } from './img';
 import { FLIGHT_ASPECT, rollPose } from './flight';
 
@@ -214,16 +216,11 @@ export class CollageEngine {
    *  cluster simply sits a touch inboard of the hidden chrome. */
   private safeBox(): { L: number; T: number; R: number; B: number } {
     const { W, H } = this;
-    const mx = Math.max(24, W * 0.05); // side gutters (clears parakeet-tail tangents)
-    // TITLE CLEAR ZONE: reserve the whole display-headline band at the top so no
-    // bird (parakeet head et al.) can tangent RECENTLY — in BOTH collage-landing
-    // and chrome-free frame modes. Deliberately generous: a large display title
-    // plus its top offset, so the clamp below keeps the cluster wholly beneath it.
-    const mt = Math.max(96, H * 0.2); // top: display title band + filter/menu row
-    // Bottom: nav + counter + colophon, but pulled in from the old 0.15 so the
-    // cluster's baseline extends into the lower third (kills the dead bottom zone).
-    const mb = Math.max(56, H * 0.12);
-    return { L: mx, T: mt, R: W - mx, B: H - mb };
+    // The inset law (and ?air=, which scales every inset) lives in safebox.ts
+    // so the tests can run it; the centreing clamp below keeps the cluster
+    // wholly inside this box, beneath the title clear zone.
+    const { side, top, bottom } = safeInsets(W, H, PROFILE.air);
+    return { L: side, T: top, R: W - side, B: H - bottom };
   }
 
   /** Translate a packed cluster so its HERO (largest = most-heard tile) sits at
@@ -319,6 +316,11 @@ export class CollageEngine {
   /** Faithful initial pack of the snapshot (apt.js renderCollage pipeline). */
   private seed(species: SpeciesRow[]): void {
     const { W, H } = this;
+    // The Engine easter egg is never COMPOSED into the flock (Vlad's call,
+    // 2026-08-25): the aeroplane hangs only where a visitor goes looking —
+    // the dossier and the Atlas. A window where only the sky was heard is a
+    // LISTENING screen, not a lone plane.
+    species = species.filter((s) => !isEngine(slugify(s.sci)));
     if (!species.length) {
       this.cb.onStatus?.(MOCK ? 'mock — waiting for birds' : 'no birds in window');
       this.cb.onCount?.(0);
@@ -494,6 +496,7 @@ export class CollageEngine {
     if (this.viewDay !== null) return; // a live detection belongs to NOW, never painted onto a pinned past day
     const sci = ev.sci;
     const slug = ev.slug || slugify(sci);
+    if (isEngine(slug)) return; // aircraft never join the flock (see seed())
     const ar = aspect(sci);
     // TODO(phase1): live tiles use a representative area, NOT the global
     // count-weighted re-normalisation, because re-normalising would require
@@ -825,7 +828,9 @@ export class CollageEngine {
       // always reads as a composed painting, never empty/still-loading. Screens
       // keep the honest density tier (undefined → the DENSITY_CAP default).
       targetTotal: isWall ? 16 : undefined,
-    });
+    }).filter((a) => !isEngine(slugify(a.sci)));
+    // ^ allTime comes from species.json, which honestly records Engine — the
+    //   backdrop must not resurrect as a ghost what seed()/addBird() exclude.
 
     const grid = new CollageGrid(this.W, this.H, GRID_STRIDE, this.pad, STAMP_FRAC);
     // Reserve every real bird's footprint so ambient nests AROUND the cluster,

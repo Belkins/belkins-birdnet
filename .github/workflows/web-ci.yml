@@ -19,6 +19,18 @@ on:
     paths:
       - 'web/**'
       - '.github/workflows/web-ci.yml'
+  # Weekly, with no push needed: the lockfile pins the packages, so what this run
+  # finds is a changed runner image or Node release (python-app.yml says why).
+  # LIMIT: in a public repository GitHub disables a schedule "when no repository
+  # activity has occurred in 60 days" (its documentation). Turn it back on with
+  # `gh workflow enable`. workflow_dispatch lets anything outside the repository
+  # start a run whatever the schedule's state: `gh workflow run "Web" --ref main`.
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   web:
