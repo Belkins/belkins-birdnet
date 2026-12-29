@@ -178,10 +178,21 @@ Use [Raspberry Pi Imager](https://www.raspberrypi.com/software/) → Raspberry P
 
 ### 2 · Run the installer
 
-> Assumes passwordless sudo (the Raspberry Pi OS Lite default).
-
 ```bash
 ssh <your-username>@birdnet.local
+```
+
+The installer needs passwordless sudo and stops without it. New installs of Raspberry Pi OS 6.2 (April 2026) and later ask for a password by default, so turn that off first, on the Pi:
+
+```bash
+sudo raspi-config nonint do_sudo_pass 1
+```
+
+This is the same switch as `sudo raspi-config` → **System Options** → **Admin Password** → **No**. It lets any program running as your user act as root; Raspberry Pi [documents the setting and the trade-off](https://www.raspberrypi.com/documentation/computers/configuration.html#disable-sudo-password).
+
+Then run the installer:
+
+```bash
 curl -s https://raw.githubusercontent.com/Belkins/belkins-birdnet/main/newinstaller.sh | bash
 ```
 

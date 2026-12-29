@@ -4,7 +4,11 @@
 by the October restore rehearsal on a spare card. Until then: every step below is assembled from
 measured docs, not yet exercised end-to-end.*
 
-1. Flash Raspberry Pi OS, run `newinstaller.sh` (the BirdNET-Pi fork install).
+1. Flash Raspberry Pi OS. **Turn the sudo password off before anything else**: new installs of
+   6.2 (April 2026) and later ask for one, and `newinstaller.sh` stops if sudo does. On the Pi:
+   `sudo raspi-config nonint do_sudo_pass 1` (the same switch as `sudo raspi-config` → System
+   Options → Admin Password → No). Check it: `sudo -K; sudo -n true && echo ok` prints `ok`.
+   Then run `newinstaller.sh` (the BirdNET-Pi fork install).
 2. **Restore the station's identity from the encrypted backup.** Everything config lives in R2
    under `config/`: `birdnet.conf` (incl. `STATION_OPEN="1"` — the owner's deliberate LAN-open
    posture — and `CADDY_PWD`), the three `~/.christina/*.env` files, `Caddyfile.live`,
