@@ -21,7 +21,23 @@ fi
 # we require passwordless sudo
 sudo -K
 if ! sudo -n true; then
-    echo "Passwordless sudo is not working. Aborting"
+    cat <<EOF
+
+Passwordless sudo is not working. Aborting; nothing has been installed.
+
+The installer runs unattended for 20-40 minutes and uses sudo throughout, so it
+needs sudo to work for $(id -un) without a password. New installs of Raspberry
+Pi OS 6.2 (April 2026) and later ask for one by default.
+
+On Raspberry Pi OS, turn the password off with:
+
+    sudo raspi-config nonint do_sudo_pass 1
+
+(the same switch as: sudo raspi-config > System Options > Admin Password > No)
+On any other system, use visudo to give $(id -un) a NOPASSWD: ALL rule.
+
+Then run the installer again.
+EOF
     exit
 fi
 
