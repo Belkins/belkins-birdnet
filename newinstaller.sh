@@ -29,7 +29,7 @@ The installer runs unattended for 20-40 minutes and uses sudo throughout, so it
 needs sudo to work for $(id -un) without a password. New installs of Raspberry
 Pi OS 6.2 (April 2026) and later ask for one by default.
 
-On Raspberry Pi OS, turn the password off with:
+On Raspberry Pi OS 6.2 or later, turn the password off with:
 
     sudo raspi-config nonint do_sudo_pass 1
 
